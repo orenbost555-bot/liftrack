@@ -12,7 +12,7 @@ const TABS = [
 ];
 
 // מסכי המשנה של "אימונים" (ספרייה, היסטוריה) מדליקים את הלשונית של אימונים.
-const SUBPAGES = { '/library': '/workouts', '/history': '/workouts', '/muscle': '/progress', '/settings': '/goals' };
+const SUBPAGES = { '/library': '/workouts', '/history': '/workouts', '/muscle': '/progress', '/template-progress': '/workouts', '/settings': '/goals' };
 const isCurrent = (tabPath, current) => tabPath === (SUBPAGES[current] ?? current);
 
 export function renderNav(currentPath) {

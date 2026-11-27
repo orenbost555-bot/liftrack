@@ -6,9 +6,9 @@ import {
   exerciseSeries, filterRange, seriesStats, exerciseStatus, trainedExercises, isImproved, metricValue,
 } from '../logic/progress.js';
 import { formatNumber, formatDayMonth } from '../logic/summary.js';
-import { getGoals } from '../store.js';
+import { getGoals, getTemplates } from '../store.js';
 import { lineChart } from '../components/line-chart.js';
-import { tr, BACK } from '../i18n.js';
+import { tr, BACK, FORWARD } from '../i18n.js';
 
 let BY_ID = new Map(allExercises().map((e) => [e.id, e]));
 const RANGE_LABELS = [['month', tr('חודש')], ['quarter', tr('3 חודשים')], ['all', tr('הכל')]];
@@ -103,6 +103,11 @@ export function progressScreen(params) {
     }) : null;
     fillReadout();
 
+    const tplWith = getTemplates().filter((t) => t.items.some((i) => i.exerciseId === exId));
+    const tplLinks = tplWith.length ? el('div', { class: 'card lib__card' }, tplWith.map((t) =>
+      el('a', { class: 'mrow tpl-link', href: `#/template-progress?id=${encodeURIComponent(t.id)}` },
+        el('div', { class: 'mrow__top' }, el('span', { class: 'mrow__name' }, tr('ההתקדמות בתבנית {name}', { name: t.name })), el('span', { class: 'muted', 'aria-hidden': 'true' }, FORWARD()))))) : null;
+
     mount(main,
       el('div', { class: 'topbar' },
         el('button', { class: 'picker', onclick: () => { view = 'pick'; render(); } },
@@ -130,6 +135,7 @@ export function progressScreen(params) {
       el('div', { class: 'duo' },
         el('div', { class: 'card mini' }, el('span', { class: 'muted mini__cap' }, tr('שיא אישי')), el('span', { class: 'mini__val' }, bw ? tr('{n} חזרות', { n: stats.pr.reps }) : `${formatNumber(stats.pr.weight)} × ${stats.pr.reps}`)),
         el('div', { class: 'card mini' }, el('span', { class: 'muted mini__cap' }, tr('מצב נוכחי')), el('span', { class: `mini__val ${status.cls}` }, status.label))),
+      tplLinks,
       el('a', { class: 'hero muscle-link', href: `#/muscle?g=${encodeURIComponent(ex.group)}` },
         el('span', { class: 'muscle-link__text' },
           el('span', { class: 'muscle-link__cap' }, tr('ההתקדמות של כל {name}', { name: tr(LIBRARY.find((g) => g.id === ex.group).name) })),

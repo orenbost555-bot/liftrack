@@ -7,6 +7,7 @@ import { tr } from '../i18n.js';
 
 let ALL = allExercises();
 const PENCIL = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>';
+const CHART = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>';
 const PLUS = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
 
 function templateCard(t) {
@@ -20,6 +21,7 @@ function templateCard(t) {
     el('div', { class: 'tpl__bottom' },
       el('span', { class: 'tpl__count' }, `${tr('{n} תרגילים', { n: exercises })} · ${tr('{n} סטים', { n: sets })}`),
       el('div', { class: 'tpl__actions' },
+        el('a', { class: 'icon-btn', href: `#/template-progress?id=${encodeURIComponent(t.id)}`, 'aria-label': tr('התקדמות בתבנית') }, svg(CHART)),
         el('a', { class: 'icon-btn', href: `#/template?id=${encodeURIComponent(t.id)}`, 'aria-label': tr('ערוך תבנית') }, svg(PENCIL)),
         el('a', { class: 'btn btn--sm', href: `#/workout?template=${encodeURIComponent(t.id)}` }, tr('התחל')))));
 }

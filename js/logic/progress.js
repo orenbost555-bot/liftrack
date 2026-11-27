@@ -146,3 +146,60 @@ export function niceTicks(min, max, count = 3) {
   for (let v = Math.floor(min / step) * step; v < max + step - 1e-9; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
   return ticks.filter((_, i) => i === 0 || ticks[i - 1] < max - 1e-9);
 }
+
+// ---- התקדמות לפי תבנית ----
+
+/**
+ * התקדמות בתבנית אימון אחת: רק אימונים שבוצעו מהתבנית הזאת נספרים, ורק התרגילים שיש בה כרגע.
+ * מחזיר:
+ *  workouts: כמה אימונים בוצעו מהתבנית, firstT / lastT: הראשון והאחרון (או null)
+ *  overall: { points, pct, count } התקדמות כוללת (ממוצע אחוזי העלייה של תרגילי המשקל)
+ *  rows: לכל תרגיל שבוצע: { exerciseId, bw, metric, stats, status, points: [{t, v}] } בסדר התבנית
+ *  untrained: מזהי תרגילים בתבנית שעוד לא בוצעו
+ *  counts: כמה תרגילים בכל סטטוס, ו-improved = שיפור + מגמת שיפור
+ */
+export function templateProgress(template, history, overrides = {}) {
+  const mine = history.filter((w) => w.endedAt !== null && w.templateId === template.id);
+  const ids = template.items.map((i) => i.exerciseId);
+  const rows = [];
+  const untrained = [];
+  for (const id of ids) {
+    const series = exerciseSeries(mine, id, overrides);
+    if (series.length === 0) { untrained.push(id); continue; }
+    const bw = series.some((p) => p.bw);
+    const metric = bw ? 'reps' : 'weight'; // בתרגיל משקל גוף עוקבים אחרי חזרות
+    rows.push({
+      exerciseId: id, bw, metric, stats: seriesStats(series, metric), status: exerciseStatus(series, metric),
+      points: series.map((p) => ({ t: p.t, v: metricValue(p, metric) })),
+    });
+  }
+  const counts = { improving: 0, trend: 0, stagnant: 0, new: 0 };
+  for (const r of rows) counts[r.status] += 1;
+  const times = mine.map((w) => w.endedAt);
+  return {
+    workouts: mine.length,
+    firstT: times.length ? Math.min(...times) : null,
+    lastT: times.length ? Math.max(...times) : null,
+    overall: muscleSeries(mine, ids),
+    rows, untrained,
+    counts: { ...counts, improved: counts.improving + counts.trend },
+  };
+}
+
+/**
+ * נקודות לגרף זעיר (sparkline) בתוך מלבן width x height, מהישן לחדש.
+ * נקודה בודדת מוצגת באמצע. ערך קבוע (כל הנקודות שוות) מוצג כקו אופקי באמצע הגובה.
+ * mirror: true = הזמן זורם מימין לשמאל (עברית).
+ */
+export function sparkPoints(values, width, height, pad = 3, mirror = false) {
+  const n = values.length;
+  if (n === 0) return [];
+  const min = Math.min(...values), max = Math.max(...values);
+  const round = (v) => Math.round(v * 10) / 10;
+  return values.map((v, i) => {
+    const fx = n === 1 ? 0.5 : i / (n - 1);
+    const x = pad + (mirror ? 1 - fx : fx) * (width - 2 * pad);
+    const y = max === min ? height / 2 : height - pad - ((v - min) / (max - min)) * (height - 2 * pad);
+    return { x: round(x), y: round(y) };
+  });
+}

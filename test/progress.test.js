@@ -115,3 +115,73 @@ test('niceTicks: קפיצות עגולות שמכסות את הטווח', () => 
   const flat = niceTicks(10, 10, 3);
   assert.ok(flat[0] < 10 && flat.at(-1) > 10);
 });
+
+const { templateProgress, sparkPoints } = await import('../js/logic/progress.js');
+{
+  const mkW = (id, templateId, t, exercises) => ({ id, templateId, name: 'x', startedAt: t - 1000, endedAt: t, exercises });
+  const ex = (exerciseId, weight, reps, n = 3, bw = false) => ({ exerciseId, bw, sets: Array.from({ length: n }, () => ({ weight, reps, rir: 2, done: true })) });
+  const tpl = { id: 'T', name: 'A', items: [{ exerciseId: 'flat_press', sets: 3 }, { exerciseId: 'pullups_wide', sets: 3 }, { exerciseId: 'ohp', sets: 3 }] };
+  const DAYS = 86400000;
+  const hist = [
+    mkW('w1', 'T', 1 * DAYS, [ex('flat_press', 60, 10), ex('pullups_wide', null, 6, 3, true)]),
+    mkW('w2', 'T', 8 * DAYS, [ex('flat_press', 62.5, 10), ex('pullups_wide', null, 7, 3, true)]),
+    mkW('w3', 'T', 15 * DAYS, [ex('flat_press', 62.5, 10), ex('pullups_wide', null, 7, 3, true)]),
+    mkW('w4', 'OTHER', 16 * DAYS, [ex('flat_press', 100, 10)]), // תבנית אחרת: לא נספר
+    { ...mkW('w5', 'T', 0, [ex('flat_press', 50, 10)]), endedAt: null }, // לא הסתיים: לא נספר
+  ];
+
+  test('templateProgress: סופר רק אימונים מהתבנית, ורק תרגילים שבוצעו', () => {
+    const p = templateProgress(tpl, hist);
+    assert.equal(p.workouts, 3);
+    assert.equal(p.firstT, 1 * DAYS);
+    assert.equal(p.lastT, 15 * DAYS);
+    assert.deepEqual(p.rows.map((r) => r.exerciseId), ['flat_press', 'pullups_wide']);
+    assert.deepEqual(p.untrained, ['ohp']);
+  });
+
+  test('templateProgress: משקל מול משקל גוף, ואחוזי התקדמות', () => {
+    const p = templateProgress(tpl, hist);
+    const press = p.rows[0], pull = p.rows[1];
+    assert.equal(press.metric, 'weight');
+    assert.equal(press.stats.first, 60);
+    assert.equal(press.stats.best, 62.5);
+    assert.equal(press.stats.pct, 4.2);
+    assert.equal(pull.metric, 'reps');
+    assert.equal(pull.bw, true);
+    assert.equal(pull.stats.gain, 1);
+    assert.equal(p.rows[0].points.length, 3);
+  });
+
+  test('templateProgress: סטטוסים וספירה', () => {
+    const p = templateProgress(tpl, hist);
+    // האימון האחרון לא היה שיפור, אבל היה שיפור באימון שלפניו => מגמת שיפור
+    assert.equal(p.rows[0].status, 'trend');
+    assert.equal(p.counts.improved, 2);
+    assert.equal(p.counts.stagnant, 0);
+  });
+
+  test('templateProgress: התקדמות כוללת מבוססת רק על תרגילי משקל', () => {
+    const p = templateProgress(tpl, hist);
+    assert.equal(p.overall.count, 1);
+    assert.equal(p.overall.pct, 4.2);
+  });
+
+  test('templateProgress: תבנית בלי אימונים, ותרגיל שהוסר מהתבנית לא מוצג', () => {
+    const empty = templateProgress({ id: 'Z', name: 'z', items: [{ exerciseId: 'squat', sets: 3 }] }, hist);
+    assert.equal(empty.workouts, 0);
+    assert.equal(empty.firstT, null);
+    assert.deepEqual(empty.rows, []);
+    assert.equal(empty.overall.pct, null);
+    const without = templateProgress({ ...tpl, items: [{ exerciseId: 'flat_press', sets: 3 }] }, hist);
+    assert.deepEqual(without.rows.map((r) => r.exerciseId), ['flat_press']);
+  });
+
+  test('sparkPoints: סקאלה, נקודה בודדת, ערך קבוע, ומראה לעברית', () => {
+    const pts = sparkPoints([1, 2, 3], 100, 20, 0);
+    assert.deepEqual(pts, [{ x: 0, y: 20 }, { x: 50, y: 10 }, { x: 100, y: 0 }]);
+    assert.deepEqual(sparkPoints([5], 100, 20, 0), [{ x: 50, y: 10 }]);
+    assert.deepEqual(sparkPoints([4, 4], 100, 20, 0).map((p) => p.y), [10, 10]);
+    assert.deepEqual(sparkPoints([1, 3], 100, 20, 0, true), [{ x: 100, y: 20 }, { x: 0, y: 0 }]);
+    assert.deepEqual(sparkPoints([], 100, 20), []);
+  });
+}
